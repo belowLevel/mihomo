@@ -95,6 +95,7 @@ type GeoXUrl struct {
 	GeoIp   string `json:"geo-ip"`
 	Mmdb    string `json:"mmdb"`
 	ASN     string `json:"asn"`
+	Geo     string `json:"geo"`
 	GeoSite string `json:"geo-site"`
 }
 
@@ -369,6 +370,7 @@ type RawGeoXUrl struct {
 	GeoIp   string `yaml:"geoip" json:"geoip"`
 	Mmdb    string `yaml:"mmdb" json:"mmdb"`
 	ASN     string `yaml:"asn" json:"asn"`
+	Geo     string `yaml:"geo" json:"geo"`
 	GeoSite string `yaml:"geosite" json:"geosite"`
 }
 
@@ -789,6 +791,7 @@ func parseGeneral(cfg *RawConfig) (*General, error) {
 			GeoIp:   cfg.GeoXUrl.GeoIp,
 			Mmdb:    cfg.GeoXUrl.Mmdb,
 			ASN:     cfg.GeoXUrl.ASN,
+			Geo:     cfg.GeoXUrl.Geo,
 			GeoSite: cfg.GeoXUrl.GeoSite,
 		},
 		GeoAutoUpdate:     cfg.GeoAutoUpdate,
@@ -1625,8 +1628,8 @@ func parseFakeIPRules(rawRules []string, ruleProviders map[string]P.RuleProvider
 		tp, payload, action, params := RC.ParseRulePayload(line, true)
 
 		action = strings.ToLower(action)
-		if action != fakeip.UseFakeIP && action != fakeip.UseRealIP {
-			return nil, fmt.Errorf("dns.fake-ip-filter[%d] [%s] error: invalid action '%s', must be 'fake-ip' or 'real-ip'", idx, line, action)
+		if action != fakeip.UseFakeIP && action != fakeip.UseRealIP && action != fakeip.UseNullIp {
+			return nil, fmt.Errorf("dns.fake-ip-filter[%d] [%s] error: invalid action '%s', must be 'fake-ip', 'real-ip' or 'null-ip'", idx, line, action)
 		}
 
 		if tp == "RULE-SET" {
@@ -1660,7 +1663,7 @@ func parseFakeIPRules(rawRules []string, ruleProviders map[string]P.RuleProvider
 
 func isDomainRule(rt C.RuleType) bool {
 	switch rt {
-	case C.Domain, C.DomainSuffix, C.DomainKeyword, C.DomainRegex, C.DomainWildcard, C.GEOSITE, C.RuleSet:
+	case C.Domain, C.DomainSuffix, C.DomainKeyword, C.DomainRegex, C.DomainWildcard, C.GEOSITE, C.RuleSet, C.DomainTxt, C.ADGUARD:
 		return true
 	default:
 		return false

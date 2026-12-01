@@ -21,8 +21,10 @@ const (
 var (
 	ipReader  IPReader
 	asnReader ASNReader
+	geoReader GeoReader
 	ipOnce    sync.Once
 	asnOnce   sync.Once
+	geoOnce   sync.Once
 )
 
 func LoadFromBytes(buffer []byte) {
@@ -87,10 +89,28 @@ func ASNInstance() ASNReader {
 	return asnReader
 }
 
+func GeoInstance() GeoReader {
+	asnOnce.Do(func() {
+		GeoPath := C.Path.Geo()
+		log.Infoln("Load Geo file: %s", GeoPath)
+		geo, err := maxminddb.Open(GeoPath)
+		if err != nil {
+			log.Fatalln("Can't load Geo: %s", err.Error())
+		}
+		geoReader = GeoReader{Reader: geo}
+	})
+
+	return geoReader
+}
+
 func ReloadIP() {
 	mihomoOnce.Reset(&ipOnce)
 }
 
 func ReloadASN() {
 	mihomoOnce.Reset(&asnOnce)
+}
+
+func ReloadGeo() {
+	mihomoOnce.Reset(&geoOnce)
 }
