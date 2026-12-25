@@ -21,19 +21,23 @@ var (
 	initGeoSite bool
 	initGeoIP   int
 	initASN     bool
+	initGeo     bool
 
 	initGeoSiteMutex sync.Mutex
 	initGeoIPMutex   sync.Mutex
 	initASNMutex     sync.Mutex
+	initGeoMutex     sync.Mutex
 
 	geoIpEnable   atomic.Bool
 	geoSiteEnable atomic.Bool
 	asnEnable     atomic.Bool
+	geoEnable     atomic.Bool
 
 	geoIpUrl   string
 	mmdbUrl    string
 	geoSiteUrl string
 	asnUrl     string
+	geoUrl     string
 )
 
 func GeoIpUrl() string {
@@ -66,6 +70,13 @@ func ASNUrl() string {
 
 func SetASNUrl(url string) {
 	asnUrl = url
+}
+func GeoUrl() string {
+	return geoUrl
+}
+
+func SetGeoUrl(url string) {
+	geoUrl = url
 }
 
 func downloadToPath(url string, path string) (err error) {
@@ -202,4 +213,35 @@ func GeoSiteEnable() bool {
 
 func ASNEnable() bool {
 	return asnEnable.Load()
+}
+
+func GeoEnable() bool {
+	return geoEnable.Load()
+}
+
+func InitGeo() error {
+	geoEnable.Store(true)
+	initGeoMutex.Lock()
+	defer initGeoMutex.Unlock()
+	if _, err := os.Stat(C.Path.Geo()); os.IsNotExist(err) {
+		log.Infoln("Can't find Geo.mmdb, start download")
+		if err := downloadToPath(GeoUrl(), C.Path.Geo()); err != nil {
+			return fmt.Errorf("can't download Geo.mmdb: %s", err.Error())
+		}
+		log.Infoln("Download Geo.mmdb finish")
+		initGeo = false
+	}
+	if !initGeo {
+		if !mmdb.Verify(C.Path.Geo()) {
+			log.Warnln("Geo invalid, remove and download")
+			if err := os.Remove(C.Path.Geo()); err != nil {
+				return fmt.Errorf("can't remove invalid Geo: %s", err.Error())
+			}
+			if err := downloadToPath(GeoUrl(), C.Path.Geo()); err != nil {
+				return fmt.Errorf("can't download Geo: %s", err.Error())
+			}
+		}
+		initGeo = true
+	}
+	return nil
 }

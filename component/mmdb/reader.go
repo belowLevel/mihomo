@@ -24,6 +24,10 @@ type ASNReader struct {
 	*maxminddb.Reader
 }
 
+type GeoReader struct {
+	*maxminddb.Reader
+}
+
 type GeoLite2 struct {
 	AutonomousSystemNumber       uint32 `maxminddb:"autonomous_system_number"`
 	AutonomousSystemOrganization string `maxminddb:"autonomous_system_organization"`
@@ -32,6 +36,15 @@ type GeoLite2 struct {
 type IPInfo struct {
 	ASN  string `maxminddb:"asn"`
 	Name string `maxminddb:"name"`
+}
+
+type City struct {
+	Country      string `maxminddb:"country"`
+	Province     string `maxminddb:"province"`
+	City         string `maxminddb:"city"`
+	District     string `maxminddb:"district"`
+	IsoCode      string `maxminddb:"iso_code"`
+	Organization string `maxminddb:"organization"`
 }
 
 func (r IPReader) LookupCode(ipAddress net.IP) []string {
@@ -86,4 +99,42 @@ func (r ASNReader) LookupASN(ip net.IP) (string, string) {
 		log.Warnln("Unsupported ASN type: %s", r.Metadata.DatabaseType)
 	}
 	return "", ""
+}
+
+func (r GeoReader) LookupGeo(ip net.IP) (string, string) {
+	var res City
+	_ = r.Lookup(ip, &res)
+	var bf strings.Builder
+	strs := make([]string, 5)
+	idx := 0
+	if res.Country != "" {
+		strs[idx] = res.Country
+		idx++
+	}
+	if res.Province != "" {
+		strs[idx] = res.Province
+		idx++
+	}
+	if res.City != "" {
+		strs[idx] = res.City
+		idx++
+	}
+	if res.District != "" {
+		strs[idx] = res.District
+		idx++
+	}
+	if res.Organization != "" {
+		strs[idx] = res.Organization
+	}
+
+	for i, v := range strs {
+		if v == "" {
+			break
+		}
+		if i != 0 {
+			bf.WriteString("-")
+		}
+		bf.WriteString(v)
+	}
+	return res.IsoCode, bf.String()
 }

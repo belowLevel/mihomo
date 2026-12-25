@@ -40,6 +40,10 @@ const (
 	AND
 	OR
 	NOT
+	DomainTxt
+	DomainRecord
+	Geo
+	ADGUARD
 )
 
 type RuleType int
@@ -118,6 +122,14 @@ func (rt RuleType) String() string {
 		return "OR"
 	case NOT:
 		return "NOT"
+	case DomainTxt:
+		return "TxTSite"
+	case DomainRecord:
+		return "RecSite"
+	case ADGUARD:
+		return "Adguard"
+	case Geo:
+		return "Geo"
 	default:
 		return "Unknown"
 	}

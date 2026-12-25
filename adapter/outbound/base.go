@@ -33,6 +33,7 @@ type Base struct {
 	pdName string
 	udp    bool
 	xudp   bool
+	geo    bool
 	tfo    bool
 	mpTcp  bool
 	iface  string
@@ -49,6 +50,7 @@ type BaseOption struct {
 	ProviderName string
 	UDP          bool
 	XUDP         bool
+	Geo          bool
 	TFO          bool
 	MPTCP        bool
 	Interface    string
@@ -64,6 +66,7 @@ func NewBase(opt BaseOption) *Base {
 		pdName: opt.ProviderName,
 		udp:    opt.UDP,
 		xudp:   opt.XUDP,
+		geo:    opt.Geo,
 		tfo:    opt.TFO,
 		mpTcp:  opt.MPTCP,
 		iface:  opt.Interface,
@@ -192,6 +195,7 @@ func (b *Base) Close() error {
 
 type BasicOption struct {
 	TFO         bool        `proxy:"tfo,omitempty"`
+	Geo         bool        `proxy:"geo,omitempty"`
 	MPTCP       bool        `proxy:"mptcp,omitempty"`
 	Interface   string      `proxy:"interface-name,omitempty"`
 	RoutingMark int         `proxy:"routing-mark,omitempty"`

@@ -5,6 +5,7 @@ import (
 	"crypto/x509"
 	"errors"
 	"fmt"
+	"github.com/pires/go-proxyproto"
 	"net"
 	"strconv"
 	"strings"
@@ -35,14 +36,15 @@ const (
 )
 
 type Listener struct {
-	config        LC.NaiveServer
-	listeners     []net.Listener
-	udpListeners  []net.PacketConn
-	quicListeners []*quic.Listener
-	httpServer    *http.Server
-	h3Server      *http3.Server
-	handler       *sing.ListenerHandler
-	closeOnce     sync.Once
+	config          LC.NaiveServer
+	listeners       []net.Listener
+	udpListeners    []net.PacketConn
+	quicListeners   []*quic.Listener
+	httpServer      *http.Server
+	h3Server        *http3.Server
+	handler         *sing.ListenerHandler
+	fallbackHandler *fallbackHandler
+	closeOnce       sync.Once
 
 	// HTTP/1 CONNECT takes ownership of the socket from http.Server.
 	mu       sync.Mutex
@@ -123,10 +125,19 @@ func New(config LC.NaiveServer, lc C.InboundListenConfig, tunnel C.Tunnel, addit
 	if err != nil {
 		return nil, err
 	}
+	fbh, err := NewFallbackHandler(config.Fallback)
+	if err != nil {
+		return nil, err
+	}
+	connPolicy, err := proxyproto.PolicyFromRanges(config.ProxyprotoAllowFromRanges, proxyproto.USE, proxyproto.REJECT)
+	if err != nil {
+		return nil, err
+	}
 	sl = &Listener{
-		config:   config,
-		handler:  handler,
-		hijacked: make(map[net.Conn]struct{}),
+		config:          config,
+		handler:         handler,
+		hijacked:        make(map[net.Conn]struct{}),
+		fallbackHandler: fbh,
 	}
 
 	if len(config.Network) == 0 {
@@ -166,10 +177,18 @@ func New(config LC.NaiveServer, lc C.InboundListenConfig, tunnel C.Tunnel, addit
 		}
 
 		if tcpListener != nil {
-			if tlsConfig.GetCertificate != nil {
-				tcpListener = tls.NewListener(tcpListener, tlsConfig)
+			//if tlsConfig.GetCertificate != nil {
+			//	tcpListener = tls.NewListener(tcpListener, tlsConfig)
+			//}
+			pl := &proxyproto.Listener{
+				Listener:   tcpListener,
+				ConnPolicy: connPolicy,
 			}
-			sl.listeners = append(sl.listeners, tcpListener)
+			nl := &NaiveListener{
+				Listener:  pl,
+				tlsConfig: tlsConfig,
+			}
+			sl.listeners = append(sl.listeners, nl)
 		}
 		if udpConn != nil {
 			if err := sockopt.UDPReuseaddr(udpConn); err != nil {
@@ -306,3 +325,24 @@ func (l *Listener) AddrList() (addrList []net.Addr) {
 }
 
 var _ C.MultiAddrListener = (*Listener)(nil)
+
+type NaiveListener struct {
+	net.Listener
+	tlsConfig *tls.Config
+}
+
+func (n *NaiveListener) Accept() (net.Conn, error) {
+	conn, err := n.Listener.Accept()
+	if n.tlsConfig.GetCertificate != nil {
+		return tls.Server(conn, n.tlsConfig), err
+	}
+	return conn, err
+}
+
+func (n *NaiveListener) Close() error {
+	return n.Listener.Close()
+}
+
+func (n *NaiveListener) Addr() net.Addr {
+	return n.Listener.Addr()
+}

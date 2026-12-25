@@ -12,16 +12,18 @@ import (
 
 type NaiveOption struct {
 	BaseOption
-	Users                AuthUsers `inbound:"users"`
-	Certificate          string    `inbound:"certificate,omitempty"`
-	PrivateKey           string    `inbound:"private-key,omitempty"`
-	ClientAuthType       string    `inbound:"client-auth-type,omitempty"`
-	ClientAuthCert       string    `inbound:"client-auth-cert,omitempty"`
-	EchKey               string    `inbound:"ech-key,omitempty"`
-	Network              []string  `inbound:"network,omitempty"`
-	CongestionController string    `inbound:"congestion-controller,omitempty"`
-	CWND                 int       `inbound:"cwnd,omitempty"`
-	BBRProfile           string    `inbound:"bbr-profile,omitempty"`
+	Users                     AuthUsers `inbound:"users"`
+	Certificate               string    `inbound:"certificate,omitempty"`
+	PrivateKey                string    `inbound:"private-key,omitempty"`
+	ClientAuthType            string    `inbound:"client-auth-type,omitempty"`
+	ClientAuthCert            string    `inbound:"client-auth-cert,omitempty"`
+	EchKey                    string    `inbound:"ech-key,omitempty"`
+	Network                   []string  `inbound:"network,omitempty"`
+	CongestionController      string    `inbound:"congestion-controller,omitempty"`
+	CWND                      int       `inbound:"cwnd,omitempty"`
+	BBRProfile                string    `inbound:"bbr-profile,omitempty"`
+	Fallback                  string    `inbound:"fallback"`
+	ProxyprotoAllowFromRanges []string  `inbound:"proxyproto-allow-from-ranges,omitempty"`
 }
 
 func (o NaiveOption) Equal(config C.InboundConfig) bool {
@@ -48,18 +50,20 @@ func NewNaive(options *NaiveOption) (*Naive, error) {
 		users[user.Username] = user.Password
 	}
 	server := LC.NaiveServer{
-		Enable:               true,
-		Listen:               base.RawAddress(),
-		Users:                users,
-		Certificate:          options.Certificate,
-		PrivateKey:           options.PrivateKey,
-		ClientAuthType:       options.ClientAuthType,
-		ClientAuthCert:       options.ClientAuthCert,
-		EchKey:               options.EchKey,
-		Network:              options.Network,
-		CongestionController: options.CongestionController,
-		CWND:                 options.CWND,
-		BBRProfile:           options.BBRProfile,
+		Enable:                    true,
+		Listen:                    base.RawAddress(),
+		Users:                     users,
+		Certificate:               options.Certificate,
+		PrivateKey:                options.PrivateKey,
+		ClientAuthType:            options.ClientAuthType,
+		ClientAuthCert:            options.ClientAuthCert,
+		EchKey:                    options.EchKey,
+		Network:                   options.Network,
+		CongestionController:      options.CongestionController,
+		CWND:                      options.CWND,
+		BBRProfile:                options.BBRProfile,
+		Fallback:                  options.Fallback,
+		ProxyprotoAllowFromRanges: options.ProxyprotoAllowFromRanges,
 	}
 	return &Naive{Base: base, config: options, server: server}, nil
 }

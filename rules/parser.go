@@ -25,8 +25,17 @@ func ParseRule(tp, payload, target string, params []string, subRules map[string]
 		parsed, parseErr = RC.NewDomainRegex(payload, target)
 	case "DOMAIN-WILDCARD":
 		parsed, parseErr = RC.NewDomainWildcard(payload, target)
+	case "DOMAIN-TXT":
+		parsed, parseErr = RC.NewDomainTxt(payload, target)
+	case "DOMAIN-RECORD":
+		parsed, parseErr = RC.NewDomainRecord(payload, target, params)
+	case "ADGUARD":
+		parsed, parseErr = RC.NewAdguard(payload, target)
 	case "GEOSITE":
 		parsed, parseErr = RC.NewGEOSITE(payload, target)
+	case "GEO":
+		_, noResolve := RC.ParseParams(params)
+		parsed, parseErr = RC.NewGeo(payload, target, noResolve)
 	case "GEOIP":
 		isSrc, noResolve := RC.ParseParams(params)
 		parsed, parseErr = RC.NewGEOIP(payload, target, isSrc, noResolve)

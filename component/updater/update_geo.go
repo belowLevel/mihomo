@@ -187,6 +187,10 @@ func updateGeoDatabases() error {
 		b.Go(UpdateGeoSite)
 	}
 
+	if geodata.GeoEnable() {
+		b.Go(UpdateGeo)
+	}
+
 	return b.Wait()
 }
 
@@ -240,7 +244,6 @@ func RegisterGeoUpdater() {
 	go func() {
 		ticker := time.NewTicker(time.Duration(updateInterval) * time.Hour)
 		defer ticker.Stop()
-
 		lastUpdate, err := getUpdateTime()
 		if err != nil {
 			log.Errorln("[GEO] Get GEO database update time error: %s", err.Error())
@@ -263,4 +266,35 @@ func RegisterGeoUpdater() {
 			}
 		}
 	}()
+}
+
+func UpdateGeo() (err error) {
+	vehicle := resource.NewHTTPVehicle(geodata.GeoUrl(), C.Path.Geo(), "", nil, defaultHttpTimeout, 0)
+	var oldHash utils.HashType
+	if buf, err := os.ReadFile(vehicle.Path()); err == nil {
+		oldHash = utils.MakeHash(buf)
+	}
+	data, hash, err := vehicle.Read(context.Background(), oldHash)
+	if err != nil {
+		return fmt.Errorf("can't download Geo database file: %w", err)
+	}
+	if oldHash.Equal(hash) { // same hash, ignored
+		return nil
+	}
+	if len(data) == 0 {
+		return fmt.Errorf("can't download Geo database file: no data")
+	}
+
+	instance, err := maxminddb.FromBytes(data)
+	if err != nil {
+		return fmt.Errorf("invalid Geo database file: %s", err)
+	}
+	_ = instance.Close()
+
+	defer mmdb.ReloadGeo()
+	mmdb.GeoInstance().Reader.Close() //  mmdb is loaded with mmap, so it needs to be closed before overwriting the file
+	if err = vehicle.Write(data); err != nil {
+		return fmt.Errorf("can't save Geo database file: %w", err)
+	}
+	return nil
 }

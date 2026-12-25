@@ -3,13 +3,15 @@ package outbound
 import (
 	"context"
 	"fmt"
-	"net/netip"
-	"runtime"
-
 	"github.com/metacubex/mihomo/component/dialer"
 	"github.com/metacubex/mihomo/component/loopback"
+	"github.com/metacubex/mihomo/component/mmdb"
 	"github.com/metacubex/mihomo/component/resolver"
 	C "github.com/metacubex/mihomo/constant"
+	"net"
+	"net/netip"
+	"runtime"
+	"strings"
 )
 
 type Direct struct {
@@ -32,6 +34,20 @@ func (d *Direct) DialContext(ctx context.Context, metadata *C.Metadata) (C.Conn,
 	c, err := dialer.DialContext(ctx, "tcp", metadata.RemoteAddress(), opts...)
 	if err != nil {
 		return nil, err
+	}
+	if d.geo && metadata.Process == "" {
+		host, _, err := net.SplitHostPort(c.RemoteAddr().String())
+		if err == nil {
+			ip := net.ParseIP(host)
+			if ip != nil {
+				iso, geostr := mmdb.GeoInstance().LookupGeo(ip)
+				if geostr != "" {
+					iso = strings.ToLower(iso)
+					metadata.Process = geostr
+					metadata.DstGeoIP = []string{iso}
+				}
+			}
+		}
 	}
 	return d.loopBack.NewConn(NewConn(c, d)), nil
 }
@@ -63,6 +79,16 @@ func (d *Direct) ListenPacketContext(ctx context.Context, metadata *C.Metadata) 
 			}
 		}
 	}
+
+	if d.geo && metadata.Process == "" {
+		iso, geostr := mmdb.GeoInstance().LookupGeo(metadata.DstIP.AsSlice())
+		if geostr != "" {
+			iso = strings.ToLower(iso)
+			metadata.Process = geostr
+			metadata.DstGeoIP = []string{iso}
+		}
+	}
+
 	return d.loopBack.NewPacketConn(NewPacketConn(pc, d)), nil
 }
 
@@ -89,6 +115,7 @@ func NewDirectWithOption(option DirectOption) *Direct {
 			ProviderName: option.ProviderName,
 			UDP:          true,
 			TFO:          option.TFO,
+			Geo:          option.Geo,
 			MPTCP:        option.MPTCP,
 			Interface:    option.Interface,
 			RoutingMark:  option.RoutingMark,
